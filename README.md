@@ -19,7 +19,7 @@ Use the **DEMO** selector in the header: Customer Demo (Aulia Rahma), Trainer De
 ## Reset demo data
 Admin dashboard > "Reset demo data". (Or clear the `ptb.v1` key in LocalStorage.)
 ## Deploy
-See DEPLOYMENT_GUIDE.md. Build command `npm run build`, output `dist`. `public/_redirects` provides the SPA fallback.
+See DEPLOYMENT_GUIDE.md. Build command `npm run build`; deploy command `npx wrangler deploy`. `wrangler.jsonc` serves `dist` with single-page-application fallback (do NOT add a `public/_redirects` with `/* /index.html 200`: Cloudflare rejects it as an infinite loop).
 
 ## Features beyond the basics
 Trainer: calendar (14 days), weekly days and hours, blocked dates, profile editor (RHF + Zod), profile photo, gallery capped at 3. Admin: create/edit trainers (expertise, areas, mode, gyms, availability), per-trainer and default prices, customers with history, QRIS placeholder upload and active selection, section sidebar. Mobile: bottom navigation, chip section nav, sticky booking bar.

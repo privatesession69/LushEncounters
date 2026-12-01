@@ -1,13 +1,11 @@
-# Deployment guide
-1. Download and extract `personal-trainer-booking-v1.zip`.
-2. Install Node.js 18+ and run `npm install` inside the folder.
-3. Run locally: `npm run dev`.
-4. Build: `npm run build` (output in `dist/`).
-5. Create a GitHub repository and push: `git init && git add . && git commit -m "init" && git branch -M main && git remote add origin <repo-url> && git push -u origin main`.
-6. In Cloudflare dashboard: Workers & Pages > Create > Pages > Connect to Git, select the repository.
-7. Build settings: framework preset Vite (or None), build command `npm run build`, output directory `dist`.
-8. Deploy. Every push to `main` redeploys automatically.
-9. Open the `*.pages.dev` URL and test deep links (e.g. `/trainers/t1`): `public/_redirects` (`/* /index.html 200`) handles SPA routing.
-10. Run the demo flow: customer books, submits proof; switch to Admin Demo and approve; switch to Trainer Demo to see the Telegram demo notification.
-Optional: `npm test` and `npm run lint` before pushing.
-Note: this guide has not been executed against a real GitHub/Cloudflare account.
+# Deployment guide (GitHub + Cloudflare Workers & Pages)
+1. Push this folder to a GitHub repository (see README). `node_modules`, `dist` and `.env` are git-ignored.
+2. Cloudflare dashboard > Workers & Pages > Create application > import the Git repository.
+3. Build command: `npm run build`. Deploy command: `npx wrangler deploy`. Root directory: `/`.
+4. `wrangler.jsonc` (in the repo root) tells Cloudflare to serve `dist/` as static assets with SPA fallback, so deep links like `/trainers/t1` work.
+5. The `name` in `wrangler.jsonc` must equal the Worker/project name in Cloudflare (currently `lushencounters`). If you rename the project, change it here too.
+6. Every push to `main` redeploys automatically. Open the `*.workers.dev` URL, then test a deep link directly.
+Troubleshooting
+- "Infinite loop detected" on `_redirects`: delete `public/_redirects`; the SPA fallback comes from `wrangler.jsonc`.
+- Node: the Cloudflare build environment used Node 24 successfully; Node 18+ is required locally.
+- `npm audit` warnings in the build log come from dev dependencies and do not affect the built site.

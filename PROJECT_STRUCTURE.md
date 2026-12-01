@@ -7,5 +7,5 @@
 - `src/pages/Extras.tsx`: trainer profile/availability editors, calendar, admin panels (trainers, QRIS, customers, default prices).
 - `src/lib/image.ts`: image downsizing; `src/lib/validation.ts`: Zod schemas.
 - `src/components.tsx`: layout, demo account selector, shared UI. `src/pages/`: Public, Booking (booking flow + payment), Dashboards (customer, trainer, admin).
-- `public/_redirects`: Cloudflare Pages SPA fallback. `tests/logic-check.ts`: business-rule checks; `tests/ui.test.tsx`: UI tests.
+- `wrangler.jsonc`: Cloudflare Workers static-assets config (serves `dist`, SPA fallback; the `name` must match the Cloudflare project name). `tests/logic-check.ts`: business-rule checks; `tests/ui.test.tsx`: UI tests.
 Deviation from suggested structure: fewer, larger files to keep the prototype compact.
