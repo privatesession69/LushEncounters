@@ -22,7 +22,7 @@ export function Layout() {
     <div className="min-h-screen flex flex-col bg-stone-50 text-neutral-900">
       <header className="bg-neutral-900 text-white sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link to="/" className="flex items-center gap-2 font-bold"><Dumbbell className="text-lime-400" size={20} />PT Booking</Link>
+          <Link to="/" className="flex items-center gap-2 font-bold"><img src="/Twin Glossy Lush Encounters Logos.png" alt="Lush Encounters" className="h-8 w-auto" /></Link>
           <nav className="flex gap-4 text-sm"><Link to="/trainers">Trainers</Link>{role && <Link to={`/${role}/dashboard`}>Dashboard</Link>}</nav>
           {LIVE ? (d.session ? <div className="ml-auto flex items-center gap-3 text-sm"><Link to="/account" className="text-neutral-300 hover:underline">{d.session.name} <span className="text-xs text-lime-400">({d.session.role})</span></Link><button className="rounded-lg border border-neutral-600 px-3 py-2" onClick={async () => { await signOut(); nav('/'); }}>Log out</button></div> : <Link to="/login" className="ml-auto rounded-lg bg-lime-400 text-neutral-900 font-semibold px-4 py-2 text-sm">Log in</Link>) : <label className="ml-auto flex items-center gap-2 text-xs">
             <span className="bg-lime-400 text-neutral-900 font-bold px-2 py-0.5 rounded">DEMO</span>
