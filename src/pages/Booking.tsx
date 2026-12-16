@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Badge, Countdown, Login, btn, btn2, card, input, wrap } from '../components';
-import { useDb } from '../store';
-import { createBooking, submitProof } from '../services';
+import { createBooking, submitProof, useDb, useSlots } from '../backend';
 import { AREAS } from '../data';
 import { idr, quote } from '../lib/pricing';
-import { fmt, freeStarts, todayStr } from '../lib/availability';
+import { fmt, todayStr } from '../lib/availability';
 import { readImage } from '../lib/image';
 import { locationSchema } from '../lib/validation';
 import type { Area, PkgId } from '../types';
@@ -17,15 +16,15 @@ export function Book() {
   const { id } = useParams(), d = useDb(), nav = useNavigate(), t = d.trainers.find(x => x.id === id && x.active);
   const [step, setStep] = useState(1), [pkg, setPkg] = useState<PkgId>('short'), [prio, setPrio] = useState(false), [date, setDate] = useState(todayStr()), [start, setStart] = useState<number | null>(null);
   const [mode, setMode] = useState<'home' | 'gym'>('home'), [addr, setAddr] = useState(''), [area, setArea] = useState<Area>(AREAS[0]), [notes, setNotes] = useState(''), [gym, setGym] = useState(''), [err, setErr] = useState('');
+  const slots = useSlots(t, pkg, date);
   if (!t) return <p className="p-8 text-center">Trainer not found.</p>;
   if (d.session?.role !== 'customer') return <Login role="customer" />;
   if (!t.available) return <div className={wrap}><p className={card}>This trainer is currently unavailable and cannot receive new bookings. <Link className="underline" to="/trainers">Back to trainers</Link></p></div>;
   const pk = d.settings.packages[pkg], q = quote(t, pkg, prio, d.settings.surcharge);
-  const slots = freeStarts(t, d.bookings, date, pk.hours, d.settings.intervalMin);
   const homeOk = t.mode !== 'Gym only', gymOk = t.mode !== 'Home only' && t.gyms.length > 0;
   const location = mode === 'home' ? `${addr.trim()}, ${area}${notes.trim() ? ` (${notes.trim()})` : ''}` : gym;
   const valid = step === 3 ? start !== null : step === 4 ? (mode === 'home' ? locationSchema.safeParse({ address: addr }).success : gym !== '') : true;
-  const submit = () => { const r = createBooking({ trainerId: t.id, pkg, priority: prio, date, start: start!, location }); if (r.error) { setErr(r.error); setStep(3); setStart(null); } else nav(`/pay/${r.code}`); };
+  const submit = async () => { const r = await createBooking({ trainerId: t.id, pkg, priority: prio, date, start: start!, location }); if (r.error) { setErr(r.error); setStep(3); setStart(null); } else nav(`/pay/${r.code}`); };
   return (
     <div className={`${wrap} max-w-2xl pb-28`}>
       <h1 className="text-xl font-bold">Book {t.name}</h1><p className="text-sm text-neutral-500 mb-4">Step {step} of 5</p>
@@ -34,7 +33,7 @@ export function Book() {
       {step === 2 && <div className="grid gap-3"><Opt on={!prio} onClick={() => setPrio(false)}><b>Standard</b><div>{idr(quote(t, pkg, false, d.settings.surcharge).total)}</div></Opt><Opt on={prio} onClick={() => setPrio(true)}><b>Priority (+{Math.round(d.settings.surcharge * 100)}%)</b><div>{idr(quote(t, pkg, true, d.settings.surcharge).total)} <span className="text-xs text-neutral-500">(+{idr(quote(t, pkg, true, d.settings.surcharge).surcharge)})</span></div></Opt></div>}
       {step === 3 && <div><label className="text-sm font-medium">Date<input type="date" className={`${input} mt-1`} min={todayStr()} value={date} onChange={e => { setDate(e.target.value); setStart(null); }} /></label>
         <p className="text-sm font-medium mt-4 mb-2">Available start times ({d.settings.intervalMin}-minute intervals)</p>
-        {slots.length ? <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{slots.map(s => <button key={s} type="button" aria-pressed={start === s} onClick={() => setStart(s)} className={`min-h-12 rounded-xl border-2 font-medium ${start === s ? 'border-lime-400 bg-lime-100' : 'border-neutral-200 bg-white'}`}>{fmt(s)}</button>)}</div> : <p className="text-sm text-neutral-500">No free slots on this date. Try another day.</p>}</div>}
+        {slots === null ? <p className="text-sm text-neutral-500">Loading available times…</p> : slots.length ? <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{slots.map(s => <button key={s} type="button" aria-pressed={start === s} onClick={() => setStart(s)} className={`min-h-12 rounded-xl border-2 font-medium ${start === s ? 'border-lime-400 bg-lime-100' : 'border-neutral-200 bg-white'}`}>{fmt(s)}</button>)}</div> : <p className="text-sm text-neutral-500">No free slots on this date. Try another day.</p>}</div>}
       {step === 4 && <div className="grid gap-3">
         <div className="grid grid-cols-2 gap-2"><button className={mode === 'home' ? btn : btn2} disabled={!homeOk} onClick={() => setMode('home')}>My location</button><button className={mode === 'gym' ? btn : btn2} disabled={!gymOk} onClick={() => setMode('gym')}>Trainer gym</button></div>
         {mode === 'home' ? <><input className={input} placeholder="Address" aria-label="Address" value={addr} onChange={e => setAddr(e.target.value)} /><select className={input} aria-label="Jakarta area" value={area} onChange={e => setArea(e.target.value as Area)}>{t.areas.map(a => <option key={a}>{a}</option>)}</select><input className={input} placeholder="Location notes (optional)" aria-label="Location notes" value={notes} onChange={e => setNotes(e.target.value)} /></>
@@ -70,7 +69,7 @@ export function Pay() {
         <input type="file" accept="image/*,.pdf" aria-label="Payment proof" className={input} onChange={async e => { const f = e.target.files?.[0]; setFile(f?.name ?? ''); setImg(''); if (f) { try { setImg(await readImage(f)); } catch { /* not an image, keep file name only */ } } }} />
         {img && <img src={img} alt="Payment proof preview" className="mt-2 max-h-40 rounded-xl" />}
         {err && <p role="alert" className="text-sm text-red-700 mt-2">{err}</p>}
-        <button className={`${btn} w-full mt-3`} disabled={!file} onClick={() => setErr(submitProof(b.code, file, img) ?? '')}>Submit payment proof (simulated)</button></div>}
+        <button className={`${btn} w-full mt-3`} disabled={!file} onClick={async () => setErr((await submitProof(b.code, file, img)) ?? '')}>Submit payment proof (simulated)</button></div>}
       {b.status === 'PAYMENT_SUBMITTED' && <p className={card}>Proof “{b.proof}” submitted.{b.proofImg && <img src={b.proofImg} alt="Submitted proof" className="mt-2 max-h-40 rounded-xl" />}  Waiting for admin verification.</p>}
       {b.status === 'CONFIRMED' && <p className={card}>Payment verified. Your session is confirmed.</p>}
       <Link className={btn2} to={s.role === 'admin' ? '/admin/dashboard' : '/customer/dashboard'}>Go to dashboard</Link>

@@ -4,5 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), ...(mode === 'preview' ? [viteSingleFile()] : [])],
-  test: { environment: 'jsdom', globals: true, include: ['tests/**/*.test.tsx'] },
+  server: { proxy: { '/api': 'http://localhost:8787' } },
+  test: { environment: 'jsdom', globals: true, include: ['tests/**/*.test.{ts,tsx}'] },
 }));

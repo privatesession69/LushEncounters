@@ -21,6 +21,9 @@ Admin dashboard > "Reset demo data". (Or clear the `ptb.v1` key in LocalStorage.
 ## Deploy
 See DEPLOYMENT_GUIDE.md. Build command `npm run build`; deploy command `npx wrangler deploy`. `wrangler.jsonc` serves `dist` with single-page-application fallback (do NOT add a `public/_redirects` with `/* /index.html 200`: Cloudflare rejects it as an infinite loop).
 
+## Live version
+The same app also builds in **live** mode (`npm run build:live`): real login, shared data via a Cloudflare Worker + D1 (`worker/`, `migrations/`). Setup, local run and go-live steps: LIVE_GUIDE.md. The demo (`npm run build`, `wrangler.jsonc`) is unchanged and remains the default.
+
 ## Features beyond the basics
 Trainer: calendar (14 days), weekly days and hours, blocked dates, profile editor (RHF + Zod), profile photo, gallery capped at 3. Admin: create/edit trainers (expertise, areas, mode, gyms, availability), per-trainer and default prices, customers with history, QRIS placeholder upload and active selection, section sidebar. Mobile: bottom navigation, chip section nav, sticky booking bar.
 

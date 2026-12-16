@@ -9,7 +9,14 @@
   "preview": "vite preview",
   "build:preview": "vite build --mode preview --outDir dist-preview",
   "test": "vitest run",
-  "lint": "eslint src"
+  "lint": "eslint src",
+  "typecheck:worker": "tsc -p worker/tsconfig.json",
+  "dev:live": "vite --mode live",
+  "db:migrate:local": "wrangler d1 migrations apply DB -c wrangler.live.jsonc --local",
+  "deploy:live": "npm run build && wrangler deploy -c wrangler.live.jsonc",
+  "build:live": "tsc --noEmit && vite build --mode live",
+  "dev:worker": "wrangler dev -c wrangler.live.jsonc",
+  "test:live": "vitest run --mode live tests/live-ui.test.tsx"
  },
  "dependencies": {
   "lucide-react": "^0.468.0",
@@ -35,6 +42,8 @@
   "eslint": "^9.15.0",
   "@eslint/js": "^9.15.0",
   "typescript-eslint": "^8.15.0",
-  "eslint-plugin-react-hooks": "^5.1.0"
+  "eslint-plugin-react-hooks": "^5.1.0",
+  "wrangler": "^4.0.0",
+  "@cloudflare/workers-types": "^5.20261129.1"
  }
 }

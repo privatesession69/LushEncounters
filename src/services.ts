@@ -2,6 +2,7 @@ import { commit, getDb, replace } from './store';
 import { seed } from './data';
 import { quote } from './lib/pricing';
 import { freeStarts } from './lib/availability';
+import { canCancel as cancelRule } from '../worker/logic';
 import type { Booking, DB, NotifEvent, PkgId, Role, Settings, Trainer } from './types';
 const uid = () => Math.random().toString(36).slice(2, 10);
 const IDS: Record<Role, string> = { customer: 'c1', trainer: 't1', admin: 'a1' };
@@ -21,7 +22,7 @@ export function expireStale() {
   }));
 }
 
-export function createBooking(i: { trainerId: string; pkg: PkgId; priority: boolean; date: string; start: number; location: string }): { error?: string; code?: string } {
+export async function createBooking(i: { trainerId: string; pkg: PkgId; priority: boolean; date: string; start: number; location: string }): Promise<{ error?: string; code?: string }> {
   expireStale();
   const d = getDb(), s = d.session, t = d.trainers.find(x => x.id === i.trainerId);
   if (!s || s.role !== 'customer') return { error: 'Please log in as a customer first.' };
@@ -38,7 +39,7 @@ export function createBooking(i: { trainerId: string; pkg: PkgId; priority: bool
   return { code };
 }
 
-export function submitProof(code: string, file: string, img = ''): string | null {
+export async function submitProof(code: string, file: string, img = ''): Promise<string | null> {
   expireStale();
   const b = getDb().bookings.find(x => x.code === code);
   if (!b || b.status !== 'PENDING_PAYMENT') return 'This booking can no longer accept payment.';
@@ -65,11 +66,9 @@ export function reviewPayment(code: string, approve: boolean, note: string) {
 }
 
 /** Cancellation policy: free until payment is verified; confirmed bookings only 24h or more before start. */
-export function canCancel(b: Booking, now = Date.now()) {
-  if (b.status === 'PENDING_PAYMENT' || b.status === 'PAYMENT_SUBMITTED') return true;
-  return b.status === 'CONFIRMED' && new Date(b.date + 'T00:00:00').getTime() + b.start * 6e4 - now >= 864e5;
-}
-export function cancelBooking(code: string): string | null {
+/** Cancellation policy: free until payment verified; confirmed bookings only 24h or more before start (Jakarta time). */
+export const canCancel = (b: Booking, now = Date.now()) => cancelRule({ status: b.status, date: b.date, start: b.start }, now);
+export async function cancelBooking(code: string): Promise<string | null> {
   const b = getDb().bookings.find(x => x.code === code);
   if (!b || !canCancel(b)) return 'This booking can no longer be cancelled.';
   commit(d => {
@@ -84,10 +83,10 @@ export function cancelBooking(code: string): string | null {
 export const updateTrainer = (id: string, fn: (t: Trainer) => void) => commit(d => { const t = d.trainers.find(x => x.id === id); if (t) fn(t); });
 export const updateSettings = (p: Partial<Settings>) => commit(d => { Object.assign(d.settings, p); });
 
-export function addTrainer(name: string): string {
-  const id = 't' + uid();
+export async function addTrainer(i: { name: string; email?: string; password?: string }): Promise<{ id?: string; error?: string }> {
+  const name = i.name, id = 't' + uid();
   commit(d => { const p = d.settings.packages; d.trainers.push({ id, name, bio: 'New trainer. Edit the profile to add a biography.', expertise: ['Weight Loss'], areas: ['Jakarta Selatan'], mode: 'Both', available: true, active: true, photo: '', gallery: [], blocked: [], gyms: ['Studio TBD'], weekly: [1, 2, 3, 4, 5], startHour: 7, endHour: 20, prices: { short: p.short.price, long: p.long.price, intense: p.intense.price } }); });
-  return id;
+  return { id };
 }
 export const applyDefaultPrices = () => commit(d => d.trainers.forEach(t => (Object.keys(d.settings.packages) as PkgId[]).forEach(k => { t.prices[k] = d.settings.packages[k].price; })));
 export const setDefaultPrice = (k: PkgId, v: number) => commit(d => { d.settings.packages[k].price = Math.max(0, v); });

@@ -54,13 +54,13 @@ describe('end to end', () => {
     expect(screen.getAllByText('TELEGRAM DEMO NOTIFICATION').length).toBeGreaterThan(0);
     expect(screen.getAllByText(new RegExp(b.code)).length).toBeGreaterThan(0);
   });
-  it('slot taken by someone else is rejected at the final step', () => {
+  it('slot taken by someone else is rejected at the final step', async () => {
     login('customer'); at('/book/t1'); click('Next'); click('Next');
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: future() } }); click(/^09:00$/); click('Next');
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'Jl. Sudirman 10' } }); click('Next');
     const t = getDb().trainers[0]; // simulate a competing booking made meanwhile
     getDb().bookings.unshift({ ...getDb().bookings[0], id: 'zz', code: 'PTB-ZZ', trainerId: t.id, date: future(), start: 540, end: 600, status: 'CONFIRMED' });
-    click(/Confirm booking/); expect(screen.getByRole('alert').textContent).toMatch(/no longer available/);
+    click(/Confirm booking/); expect((await screen.findByRole('alert')).textContent).toMatch(/no longer available/);
   });
 });
 

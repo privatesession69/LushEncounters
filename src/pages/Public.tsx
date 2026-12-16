@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Avatar, Badge, TrainerCard, btn, card, input, wrap } from '../components';
-import { useDb } from '../store';
+import { useDb } from '../backend';
 import { AREAS } from '../data';
 import { idr, quote } from '../lib/pricing';
 import type { Area } from '../types';

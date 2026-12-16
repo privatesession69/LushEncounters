@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Avatar, Badge, BookingCards, btn, btn2, card, input } from '../components';
-import { useDb } from '../store';
+import { LIVE, addTrainer, applyDefaultPrices, qrisAdd, qrisRemove, qrisSetActive, setDefaultPrice, updateTrainer, useDb } from '../backend';
 import { AREAS } from '../data';
-import { addTrainer, applyDefaultPrices, qrisAdd, qrisRemove, qrisSetActive, setDefaultPrice, updateTrainer } from '../services';
+import { resetPassword } from '../live';
 import { readImage } from '../lib/image';
 import { trainerSchema } from '../lib/validation';
 import { fmt, todayStr } from '../lib/availability';
@@ -83,17 +83,22 @@ export function Calendar({ id }: { id: string }) {
   );
 }
 
+function PasswordReset({ kind, id }: { kind: 'customers' | 'trainers'; id: string }) {
+  const [pw, setPw] = useState(''), [msg, setMsg] = useState('');
+  return <div className="mt-3 flex flex-wrap items-end gap-2"><label className="text-sm">Reset login password<input type="password" aria-label="New login password" autoComplete="new-password" className={input} placeholder="New password (8+)" value={pw} onChange={e => setPw(e.target.value)} /></label><button className={btn2} disabled={pw.length < 8} onClick={async () => { const e = await resetPassword(kind, id, pw); setMsg(e ?? 'Password reset. The user was signed out everywhere.'); if (!e) setPw(''); }}>Reset</button>{msg && <p role="status" className="text-sm w-full">{msg}</p>}</div>;
+}
+
 export function AdminTrainers() {
-  const d = useDb(), [open, setOpen] = useState(''), [name, setName] = useState('');
+  const d = useDb(), [open, setOpen] = useState(''), [name, setName] = useState(''), [email, setEmail] = useState(''), [pass, setPass] = useState(''), [msg, setMsg] = useState('');
   const pkgs = Object.keys(d.settings.packages) as PkgId[];
   return (
     <section id="a-trainers"><h2 className="font-bold mb-2">Trainers and pricing</h2>
-      <div className="flex gap-2 mb-3"><input className={input} placeholder="New trainer name" aria-label="New trainer name" value={name} onChange={e => setName(e.target.value)} /><button className={`${btn} shrink-0`} disabled={name.trim().length < 3} onClick={() => { setOpen(addTrainer(name.trim())); setName(''); }}>Add trainer</button></div>
+      <div className="grid gap-2 sm:grid-cols-4 mb-3"><input className={input} placeholder="New trainer name" aria-label="New trainer name" value={name} onChange={e => setName(e.target.value)} />{LIVE && <><input type="email" className={input} placeholder="Trainer login email" aria-label="New trainer email" value={email} onChange={e => setEmail(e.target.value)} /><input type="password" className={input} placeholder="Temporary password (8+)" aria-label="New trainer password" value={pass} onChange={e => setPass(e.target.value)} /></>}<button className={`${btn} shrink-0`} disabled={name.trim().length < 3 || (LIVE && (!email.includes('@') || pass.length < 8))} onClick={async () => { const r = await addTrainer({ name: name.trim(), email, password: pass }); if (r.error || !r.id) { setMsg(r.error ?? 'Could not add trainer'); return; } setMsg(''); setOpen(r.id); setName(''); setEmail(''); setPass(''); }}>Add trainer</button>{msg && <p role="alert" className="text-sm text-red-700 sm:col-span-4">{msg}</p>}</div>
       <div className="grid gap-3 md:grid-cols-2">{d.trainers.map(t => (
         <div key={t.id} className={`${card} ${open === t.id ? 'md:col-span-2' : ''}`}>
           <div className="flex justify-between items-center gap-2"><b>{t.name}</b><div className="flex items-center gap-3"><label className="text-sm flex items-center gap-1"><input type="checkbox" checked={t.active} onChange={e => updateTrainer(t.id, x => { x.active = e.target.checked; })} />Active</label><button className={btn2} onClick={() => setOpen(open === t.id ? '' : t.id)}>{open === t.id ? 'Close' : 'Edit'}</button></div></div>
           <div className="grid grid-cols-3 gap-2 mt-2">{pkgs.map(k => <label key={k} className="text-xs">{d.settings.packages[k].label}<input type="number" min={0} step={10000} className={input} value={t.prices[k]} onChange={e => updateTrainer(t.id, x => { x.prices[k] = Math.max(0, Number(e.target.value) || 0); })} /></label>)}</div>
-          {open === t.id && <div className="mt-3 border-t pt-3 grid gap-4 lg:grid-cols-2"><TrainerEditor id={t.id} /><AvailabilityEditor id={t.id} /></div>}
+          {open === t.id && <div className="mt-3 border-t pt-3 grid gap-4 lg:grid-cols-2"><TrainerEditor id={t.id} /><AvailabilityEditor id={t.id} />{LIVE && <div className="lg:col-span-2"><PasswordReset kind="trainers" id={t.id} /></div>}</div>}
         </div>))}</div>
     </section>
   );
@@ -129,7 +134,7 @@ export function CustomersPanel() {
   return (
     <section id="a-customers"><h2 className="font-bold mb-2">Customers</h2>
       <div className="grid gap-3 md:grid-cols-3"><div className="grid gap-2 content-start">{d.customers.map(x => <button key={x.id} aria-pressed={sel === x.id} className={`${card} text-left ${sel === x.id ? 'ring-2 ring-lime-400' : ''}`} onClick={() => setSel(x.id)}><b>{x.name}</b><div className="text-xs text-neutral-500">{x.email} · {d.bookings.filter(b => b.customerId === x.id).length} bookings</div></button>)}</div>
-        <div className="md:col-span-2">{c ? <><p className="font-semibold mb-2">{c.name} · {c.email} · spent {idr(d.bookings.filter(b => b.customerId === c.id && b.payStatus === 'VERIFIED').reduce((s, b) => s + b.total, 0))}</p><BookingCards list={d.bookings.filter(b => b.customerId === c.id)} view="admin" /></> : <p className="text-sm text-neutral-500">Select a customer to view details and booking history.</p>}</div></div>
+        <div className="md:col-span-2">{c ? <><p className="font-semibold mb-2">{c.name} · {c.email} · spent {idr(d.bookings.filter(b => b.customerId === c.id && b.payStatus === 'VERIFIED').reduce((s, b) => s + b.total, 0))}</p>{LIVE && <PasswordReset key={c.id} kind="customers" id={c.id} />}<BookingCards list={d.bookings.filter(b => b.customerId === c.id)} view="admin" /></> : <p className="text-sm text-neutral-500">Select a customer to view details and booking history.</p>}</div></div>
     </section>
   );
 }
