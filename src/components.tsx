@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Dumbbell, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { LIVE, canCancel, cancelBooking, expireStale, login, useDb, useReady } from './backend';
 import { signOut } from './live';
 import { fmt } from './lib/availability';
